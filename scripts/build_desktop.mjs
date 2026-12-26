@@ -280,9 +280,14 @@ await copyFile(
 const dependencyRoot = windows ? join(output, "windows-dependencies") : root;
 if (windows) await stageWindowsDependencies(root, dependencyRoot);
 const installedPackages = execFileSync(
-  "npm",
+  process.platform === "win32" ? "npm.cmd" : "npm",
   ["ls", "--omit=dev", "--all", "--parseable"],
-  { cwd: dependencyRoot, encoding: "utf8" },
+  {
+    cwd: dependencyRoot,
+    encoding: "utf8",
+    // A .cmd file only starts through a shell.
+    shell: process.platform === "win32",
+  },
 )
   .split(/\r?\n/u)
   .filter(Boolean)

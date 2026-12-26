@@ -27,6 +27,13 @@ RequestExecutionLevel user
 !ifndef PRODUCT_VERSION_QUAD
   !error "PRODUCT_VERSION_QUAD is required"
 !endif
+; makensis on Windows finds files only with backslashes, elsewhere only with /.
+!ifdef NSIS_WIN32_MAKENSIS
+  !define SEP "\"
+!else
+  !define SEP "/"
+!endif
+
 !ifndef SOURCE_DIR
   !error "SOURCE_DIR is required"
 !endif
@@ -114,7 +121,7 @@ Section "Urushi" SecCore
   ; Everything except the optional Codex connection (about 380 MB), which
   ; is its own section below so the default install stays small and quick.
   SetOutPath "$INSTDIR"
-  File /r /x codex "${SOURCE_DIR}/*"
+  File /r /x codex "${SOURCE_DIR}${SEP}*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   CreateShortCut "$SMPROGRAMS\${PRODUCT_NAME}.lnk" "$INSTDIR\${EXE_NAME}" "" "$INSTDIR\${EXE_NAME}" 0
@@ -138,7 +145,7 @@ SectionEnd
 Section /o "Codex connection (optional, adds about 380 MB)" SecCodex
   SetShellVarContext current
   SetOutPath "$INSTDIR\resources\codex"
-  File /r "${SOURCE_DIR}/resources/codex/*"
+  File /r "${SOURCE_DIR}${SEP}resources${SEP}codex${SEP}*"
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
