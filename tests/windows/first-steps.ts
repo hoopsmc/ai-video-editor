@@ -82,6 +82,32 @@ const videoStep = async (name: string, body: () => Promise<void>) => {
   if (!claudeOnly) await step(name, body);
 };
 
+const browserNames = "msedge,chrome,firefox";
+const powershell = async (command: string) =>
+  (
+    await run_("powershell.exe", [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      command,
+    ])
+  ).stdout;
+/** Process id and program name only; never a command line or an address. */
+const browsers = async () =>
+  (
+    await powershell(
+      `Get-Process ${browserNames} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $($_.ProcessName)" }`,
+    )
+  )
+    .split(/\r?\n/u)
+    .filter(Boolean);
+/** So a browser seen later was opened by the login, and its page is gone. */
+const closeBrowsers = async () => {
+  await powershell(
+    `Get-Process ${browserNames} -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0`,
+  );
+};
+
 /**
  * Settings, Claude: the app gets a usable Claude Code (updating or installing
  * it) and the login starts. Nobody completes it. Kept as evidence: status,
@@ -154,21 +180,37 @@ async function connectClaude() {
     await section.innerText(),
     /terminal|command|powershell|\bnpm\b/iu,
   );
+  await closeBrowsers();
+  await page.waitForTimeout(3_000);
+  const before = new Set(await browsers());
   await page.locator("#claude-sign-in").click();
   await until(["signing_in"], 1);
-  await page.waitForTimeout(10_000);
+  let opened: string | undefined;
+  for (const end = Date.now() + 30_000; !opened && Date.now() < end;) {
+    opened = (await browsers()).find((entry) => !before.has(entry));
+    if (!opened) await page.waitForTimeout(1_000);
+  }
+  notes.claudeLoginBrowser = opened
+    ? { opened: "yes", program: opened.split(" ")[1] }
+    : { opened: "no" };
+  await page.waitForTimeout(5_000);
   assert.equal(await stage(), "signing_in", "the login did not stay open");
-  const { stdout } = await run_("powershell.exe", [
-    "-NoProfile",
-    "-NonInteractive",
-    "-Command",
-    "Get-CimInstance Win32_Process -Filter \"Name='claude.exe'\" | ForEach-Object { $_.CommandLine }",
-  ]);
-  const login = stdout
-    .split(/\r?\n/u)
-    .find((line) => /\sauth login --claudeai\s*$/u.test(line));
-  assert.ok(login, "Claude Code's own login is not running");
-  notes.claudeLoginProcess = login.trim();
+  const login = await powershell(
+    "@(Get-CimInstance Win32_Process -Filter \"Name='claude.exe'\" | Where-Object { $_.CommandLine -match 'auth login --claudeai' }).Count",
+  );
+  notes.claudeLoginRunning = Number(login) > 0;
+  await closeBrowsers();
+  assert.ok(notes.claudeLoginRunning, "Claude Code's own login is not running");
+  assert.ok(opened, "no browser opened for the login");
+  if (claudeCase !== "latest") {
+    const native = join(process.env.USERPROFILE!, ".local/bin/claude.exe");
+    const reported = (await run_(native, ["--version"])).stdout.trim();
+    notes.claudeNativeVersion = reported;
+    assert.ok(
+      compareVersions(reported.split(" ")[0]!, minimumClaudeCodeVersion) >= 0,
+      `the installation reports ${reported}`,
+    );
+  }
   await page.locator("#claude-cancel-sign-in").click();
   await until(["signed_out"], 1);
   await page.keyboard.press("Escape");

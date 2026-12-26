@@ -73,15 +73,25 @@ jobs:
           # clip.mp4 states no colours, as many downloads; an older version only
           # previews one that does.
           ffmpeg-app/bin/ffmpeg -v error -i clip.mp4 -c copy -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0 tagged.mp4
-      - name: A Claude Code that is signed out, as installed by npm, or none
+      - name: The machine's Claude Code, signed out
+        # latest comes from npm, a version number from Anthropic's native
+        # installer (as most people have it), none installs nothing.
         run: |
-          if [ "$URUSHI_CLAUDE_CASE" = none ]; then
-            ! command -v claude
-            test ! -e "$(cygpath -u "$USERPROFILE")/.local/bin/claude.exe"
-          else
-            npm install --global "@anthropic-ai/claude-code@$URUSHI_CLAUDE_CASE"
-            claude --version
-          fi
+          ! command -v claude
+          native="$(cygpath -u "$USERPROFILE")/.local/bin/claude.exe"
+          test ! -e "$native"
+          case "$URUSHI_CLAUDE_CASE" in
+            none) ;;
+            latest)
+              npm install --global @anthropic-ai/claude-code@latest
+              claude --version ;;
+            *)
+              [[ "$URUSHI_CLAUDE_CASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+              powershell -NoProfile -ExecutionPolicy Bypass -Command \
+                "& ([scriptblock]::Create((irm https://claude.ai/install.ps1))) $URUSHI_CLAUDE_CASE"
+              "$native" --version | tee version.txt
+              grep -qF "$URUSHI_CLAUDE_CASE (Claude Code)" version.txt ;;
+          esac
       - name: Install and walk
         run: |
           export FFMPEG="$PWD/ffmpeg-app/bin/ffmpeg.exe" FFPROBE="$PWD/ffmpeg-app/bin/ffprobe.exe"
