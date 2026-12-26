@@ -402,6 +402,8 @@ export class DesktopClaude {
    * or run Anthropic's installer. Returns at once; `get` shows the progress.
    */
   async setup(): Promise<ClaudeView> {
+    // A search that is under way must not swallow the click.
+    if (this.refreshing) await this.refreshing;
     if (!this.login && !this.refreshing && this.view.status === "unavailable") {
       this.set({
         status: this.view.version ? "updating" : "installing",

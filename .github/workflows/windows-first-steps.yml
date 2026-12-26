@@ -1,4 +1,5 @@
 name: Windows first steps
+run-name: Windows first steps (Claude Code ${{ inputs.claude }})
 # Installs a built Windows installer on a throwaway machine, over an older one,
 # and walks the first ten minutes in the installed app. No account, no private
 # footage. The installers come from earlier "Windows installer" runs.
@@ -11,12 +12,21 @@ on:
       older_run:
         description: "Run id of an older installer to upgrade from (optional)"
         default: ""
+      claude:
+        description: "Claude Code on the machine: latest, a version number or none"
+        default: latest
+      claude_only:
+        description: "Only start the app and connect Claude (no video steps)"
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
 env:
   INSTALLER_RUN: ${{ inputs.installer_run }}
   OLDER_RUN: ${{ inputs.older_run }}
+  URUSHI_CLAUDE_CASE: ${{ inputs.claude }}
+  URUSHI_CLAUDE_ONLY: ${{ inputs.claude_only }}
 jobs:
   walk:
     runs-on: windows-latest
@@ -35,6 +45,7 @@ jobs:
         shell: pwsh
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          if ($env:URUSHI_CLAUDE_ONLY -eq 'true') { exit 0 }
           git clone -q --depth 1 https://github.com/LABSN/sound-ci-helpers
           ./sound-ci-helpers/windows/setup_sound.ps1
           foreach ($root in 'HKLM:', 'HKCU:') {
@@ -49,6 +60,7 @@ jobs:
           fetch() { gh run download "$1" -D "$2" && ls "$2"/*/*-setup.exe; }
           fetch "$INSTALLER_RUN" new
           [ -z "$OLDER_RUN" ] || fetch "$OLDER_RUN" old || echo "no older installer"
+          [ "$URUSHI_CLAUDE_ONLY" != true ] || exit 0
           url=$(node -p "require('./scripts/windows/windows-release.json').ffmpeg.download.url")
           sum=$(node -p "require('./scripts/windows/windows-release.json').ffmpeg.download.sha256")
           curl -fsSL --retry 3 -o ff.zip "$url" && echo "$sum *ff.zip" | sha256sum -c -
@@ -61,8 +73,15 @@ jobs:
           # clip.mp4 states no colours, as many downloads; an older version only
           # previews one that does.
           ffmpeg-app/bin/ffmpeg -v error -i clip.mp4 -c copy -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0 tagged.mp4
-      - name: A Claude Code that is signed out, as installed by npm
-        run: npm install --global @anthropic-ai/claude-code@latest
+      - name: A Claude Code that is signed out, as installed by npm, or none
+        run: |
+          if [ "$URUSHI_CLAUDE_CASE" = none ]; then
+            ! command -v claude
+            test ! -e "$(cygpath -u "$USERPROFILE")/.local/bin/claude.exe"
+          else
+            npm install --global "@anthropic-ai/claude-code@$URUSHI_CLAUDE_CASE"
+            claude --version
+          fi
       - name: Install and walk
         run: |
           export FFMPEG="$PWD/ffmpeg-app/bin/ffmpeg.exe" FFPROBE="$PWD/ffmpeg-app/bin/ffprobe.exe"
