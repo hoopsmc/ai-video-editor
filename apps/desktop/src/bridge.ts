@@ -222,7 +222,7 @@ export interface DesktopBridge {
   signOutClaude(): Promise<Reply<ClaudeView>>;
   selectClaudeModel(value: ClaudeSelection): Promise<Reply<ClaudeView>>;
   selectClaudeRoughCutModel(value: ClaudeSelection): Promise<Reply<ClaudeView>>;
-  openClaudeInstallGuide(): Promise<Reply<null>>;
+  setupClaude(): Promise<Reply<ClaudeView>>;
   getClaudeThread(
     request: ClaudeThreadProjectRequest,
   ): Promise<Reply<ClaudeThreadView>>;
@@ -695,7 +695,7 @@ export const channels = Object.freeze({
   claudeSignOut: "claude:sign-out",
   claudeSelect: "claude:select",
   claudeSelectRoughCut: "claude:select-rough-cut",
-  claudeInstallGuide: "claude:install-guide",
+  claudeSetup: "claude:setup",
   claudeThreadGet: "claude-thread:get",
   claudeThreadOpen: "claude-thread:open",
   claudeThreadSend: "claude-thread:send",

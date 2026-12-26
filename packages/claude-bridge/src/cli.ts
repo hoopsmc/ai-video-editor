@@ -23,14 +23,18 @@ export class ClaudeCliError extends Error {
     "missing" | "outdated" | "runtime" | "status" | "catalog" | "timeout";
   /** The installed version, set only when it is older than the minimum. */
   readonly installedVersion: string | null;
+  /** That older installation, so it can be asked to update itself. */
+  readonly executable: string | null;
   constructor(
     code: ClaudeCliError["code"],
     installedVersion: string | null = null,
+    executable: string | null = null,
   ) {
     super(`Claude Code ${code}`);
     this.name = "ClaudeCliError";
     this.code = code;
     this.installedVersion = installedVersion;
+    this.executable = executable;
   }
 }
 
@@ -120,7 +124,7 @@ export function claudeEnvironment(
       env[key] = value;
   }
   env.CLAUDE_CONFIG_DIR = input.configDirectory;
-  // The app must not update the user's own Claude Code installation.
+  // No background update under a running turn; setup runs `claude update`.
   env.DISABLE_AUTOUPDATER = "1";
   // Editor turns get only app-supplied context: no CLAUDE.md or auto memory.
   env.CLAUDE_CODE_DISABLE_CLAUDE_MDS = "1";
@@ -128,6 +132,55 @@ export function claudeEnvironment(
   env.DISABLE_TELEMETRY = "1";
   env.DISABLE_ERROR_REPORTING = "1";
   return env;
+}
+
+export interface ClaudeSetupCommand {
+  executable: string;
+  args: string[];
+}
+
+/**
+ * Updating and installing act on the user's own installation, so they get the
+ * user's ordinary environment: not the app's Claude profile, and no Anthropic
+ * credential variables.
+ */
+export function claudeSetupEnvironment(
+  env: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      ([key]) => !/^(ANTHROPIC_|CLAUDE|ELECTRON_)/iu.test(key),
+    ),
+  );
+}
+
+/** Anthropic's official native installer (code.claude.com/docs/en/setup). */
+export function claudeInstallerCommand(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+): ClaudeSetupCommand {
+  return platform === "win32"
+    ? {
+        executable: win32.join(
+          env.SystemRoot ?? env.SYSTEMROOT ?? "C:\\Windows",
+          "System32",
+          "WindowsPowerShell",
+          "v1.0",
+          "powershell.exe",
+        ),
+        args: [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "irm https://claude.ai/install.ps1 | iex",
+        ],
+      }
+    : {
+        executable: "/bin/bash",
+        args: ["-c", "curl -fsSL https://claude.ai/install.sh | bash"],
+      };
 }
 
 function candidateNames(platform: NodeJS.Platform): string[] {
@@ -290,7 +343,7 @@ export async function resolveClaudeRuntime(input: {
   cwd: string;
   childEnv: NodeJS.ProcessEnv;
 }): Promise<ClaudeRuntime> {
-  let outdated: string | null = null;
+  let outdated: { version: string; executable: string } | null = null;
   for (const candidate of claudeExecutableCandidates(
     input.platform,
     input.env,
@@ -311,13 +364,13 @@ export async function resolveClaudeRuntime(input: {
       result.code === 0 ? parseClaudeVersion(result.stdout) : null;
     if (!version) continue;
     if (compareVersions(version, minimumClaudeCodeVersion) < 0) {
-      outdated ??= version;
+      outdated ??= { version, executable };
       continue;
     }
     return { executable, prefix: [], version };
   }
   throw outdated
-    ? new ClaudeCliError("outdated", outdated)
+    ? new ClaudeCliError("outdated", outdated.version, outdated.executable)
     : new ClaudeCliError("missing");
 }
 

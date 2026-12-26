@@ -4228,6 +4228,7 @@
           "enum": [
             "claude:get",
             "claude:check",
+            "claude:setup",
             "claude:sign-in",
             "claude:cancel-sign-in",
             "claude:sign-out"
@@ -4281,36 +4282,6 @@
                 },
                 "value": {
                   "$ref": "#/$defs/claudeView"
-                }
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["channel", "response"],
-      "properties": {
-        "channel": {
-          "const": "claude:install-guide"
-        },
-        "response": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/error"
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["ok", "value"],
-              "properties": {
-                "ok": {
-                  "const": true
-                },
-                "value": {
-                  "type": "null"
                 }
               }
             }
@@ -5552,7 +5523,7 @@
             "Claude did not choose any clips. Try again.",
             "Claude could not choose clips. Try again.",
             "Claude is busy with another task. Try again when it is done.",
-            "Sign in to Claude in Settings to let it choose clips.",
+            "Log in with Claude in Settings to let it choose clips.",
             "There are no clips to export.",
             "That clip is no longer in the list."
           ]
@@ -6669,10 +6640,10 @@
             "Rough cut stopped. Applied cuts are kept and can be undone.",
             "The story edit found nothing more to cut for this preset.",
             "Your AI provider's usage limit was reached. Cuts made so far are kept; run the rough cut again after it resets.",
-            "The story edit was skipped. Sign in with your Claude account in Settings, then run the rough cut again.",
-            "The story edit was skipped. Update Claude Code (Settings, Claude, Update Claude Code), choose Check again, then run the rough cut again.",
-            "The story edit was skipped. Claude Code is not installed: install it from claude.com/claude-code, then run the rough cut again.",
-            "The story edit was skipped. Claude is not ready: open Settings, choose Check again under Claude, then run the rough cut again.",
+            "The story edit was skipped. Log in with Claude in Settings, then run the rough cut again.",
+            "The story edit was skipped. Claude Code could not be updated: open Settings, Claude, then run the rough cut again.",
+            "The story edit was skipped. Claude is not set up yet: open Settings, Claude, then run the rough cut again.",
+            "The story edit was skipped. Claude is not ready: open Settings, Claude, then run the rough cut again.",
             "The story edit was skipped. Sign in to Codex in Settings, then run the rough cut again.",
             "The story edit was skipped. Codex is not ready: open Settings, reconnect Codex and choose a model, then run the rough cut again.",
             "The story edit was skipped. Add your DeepSeek key in Settings, then run the rough cut again.",
@@ -10407,6 +10378,8 @@
           "enum": [
             "checking",
             "unavailable",
+            "updating",
+            "installing",
             "signed_out",
             "signing_in",
             "signed_in",
@@ -10511,12 +10484,13 @@
         "message": {
           "enum": [
             null,
-            "Claude Code is not installed. Install it from claude.com/claude-code, then choose Check again.",
-            "Update Claude Code to use the story edit. Choose Update Claude Code, then Check again.",
-            "Claude Code could not be started. Check the installation, then choose Check again.",
-            "Claude sign-in status could not be read. Choose Check again.",
-            "Sign-in did not finish. Choose Sign in with Claude to try again.",
-            "Claude models could not be loaded. Choose Check again to refresh them.",
+            "Claude Code is not installed on this computer yet.",
+            "Claude Code could not be updated. Check your internet connection, then choose Update Claude Code.",
+            "Claude Code could not be installed. Check your internet connection, then choose Install Claude Code.",
+            "Claude Code could not be started. Restart the app and try again.",
+            "Claude login status could not be read. Choose Try again.",
+            "Login did not finish. Choose Log in with Claude to try again.",
+            "Claude models could not be loaded. Choose Try again.",
             "Choose a model offered by your Claude account.",
             "Claude settings could not be saved. Check local storage and try again."
           ]
@@ -10683,7 +10657,7 @@
         "message": {
           "enum": [
             null,
-            "Sign in to Claude in Settings to continue.",
+            "Log in with Claude in Settings to continue.",
             "Choose a Claude model in Settings to continue.",
             "Your Claude usage limit was reached. Try again after it resets.",
             "Claude account access is unavailable. Your organization may have turned off Claude Code for subscriptions: ask your admin or sign in with another account in Settings, then send again.",

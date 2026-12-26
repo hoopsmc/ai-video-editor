@@ -2,7 +2,10 @@ import type {
   MagicWandProvider,
   MagicWandView,
 } from "../../../packages/domain/src/magic-wand-view.ts";
-import { claudeUpdateNotice } from "./claude-settings.ts";
+import {
+  claudeConnectionNotice,
+  type ClaudeConnectionNotice,
+} from "./claude-settings.ts";
 import type { ClaudeThreadView } from "../../../packages/domain/src/claude-view.ts";
 import type { ProjectView } from "../../../packages/domain/src/project-view.ts";
 
@@ -46,7 +49,10 @@ export function setupAutoPanel(options: {
   const errorText = element("auto-all-error");
   const updateBox = element("auto-all-update");
   const updateText = element("auto-all-update-text");
-  let updateNotice: string | null = null;
+  const updateProgress = element("auto-all-update-progress");
+  const updateAction = element<HTMLButtonElement>("auto-all-update-action");
+  let connection: ClaudeConnectionNotice | null = null;
+  let connectionPoll: number | undefined;
   let noticeProject: string | undefined;
   let project: ProjectView | undefined;
   let visible = false;
@@ -88,17 +94,27 @@ export function setupAutoPanel(options: {
     status.hidden = !text;
     errorText.textContent = message ?? "";
     errorText.hidden = !message;
-    updateBox.hidden = updateNotice === null || running();
-    updateText.textContent = updateNotice ?? "";
+    updateBox.hidden = connection === null || running();
+    if (updateText.textContent !== (connection?.line ?? ""))
+      updateText.textContent = connection?.line ?? "";
+    updateProgress.hidden = !connection?.busy;
+    updateAction.hidden = !connection?.button;
+    updateAction.textContent = connection?.button ?? "";
   }
 
-  /** Reads Claude's status so an old Claude Code is explained before the run. */
-  async function checkUpdate(refresh: boolean): Promise<void> {
-    const reply = await (
-      refresh ? window.desktop.checkClaude() : window.desktop.getClaude()
-    ).catch(() => null);
-    updateNotice = reply?.ok ? claudeUpdateNotice(reply.value) : null;
+  /** Shows what Claude still needs, before the run, and follows it. */
+  async function checkConnection(): Promise<void> {
+    window.clearTimeout(connectionPoll);
+    const reply = await window.desktop.getClaude().catch(() => null);
+    window.clearTimeout(connectionPoll);
+    const view = reply?.ok ? reply.value : null;
+    connection = view ? claudeConnectionNotice(view) : null;
     paint();
+    if (visible && (connection || view?.status === "checking"))
+      connectionPoll = window.setTimeout(
+        () => void checkConnection(),
+        connection?.busy || view?.status === "checking" ? 1000 : 4000,
+      );
   }
 
   function fail(text: string): void {
@@ -185,20 +201,24 @@ export function setupAutoPanel(options: {
 
   /** Claude must be ready before anything starts, so nothing is wasted. */
   async function claudeReady(): Promise<string | null> {
-    const reply = await window.desktop.getClaude().catch(() => null);
+    let reply = await window.desktop.getClaude().catch(() => null);
+    // An update or install finishes by itself: wait for it.
+    while (
+      reply?.ok &&
+      ["updating", "installing"].includes(reply.value.status)
+    ) {
+      await wait(1000);
+      reply = await window.desktop.getClaude().catch(() => null);
+    }
     if (!reply?.ok) return "Claude's status could not be read. Try again.";
     const view = reply.value;
     if (view.status === "signed_in") return null;
     if (view.status === "signed_out")
-      return "Sign in with your Claude account in Settings, then try again.";
-    if (claudeUpdateNotice(view)) return claudeUpdateNotice(view);
+      return "Log in with Claude, then try again.";
     if (view.status === "unavailable")
-      return (
-        view.message ??
-        "Claude Code is not installed. Open Settings > Claude to set it up."
-      );
+      return view.message ?? "Claude is not set up yet.";
     if (view.status === "signing_in")
-      return "Finish signing in to Claude, then try again.";
+      return "Finish logging in to Claude, then try again.";
     return view.message ?? "Claude is not ready yet. Try again in a moment.";
   }
 
@@ -245,13 +265,14 @@ export function setupAutoPanel(options: {
   }
 
   start.addEventListener("click", () => void run());
-  element("auto-all-update-open").addEventListener("click", () => {
-    void window.desktop.openClaudeInstallGuide().catch(() => undefined);
+  updateAction.addEventListener("click", () => {
+    const work =
+      connection?.action === "setup"
+        ? window.desktop.setupClaude()
+        : window.desktop.signInClaude();
+    updateAction.hidden = true;
+    void work.catch(() => undefined).then(() => checkConnection());
   });
-  element("auto-all-update-check").addEventListener(
-    "click",
-    () => void checkUpdate(true),
-  );
   refine.addEventListener("click", () => options.refine());
   stop.addEventListener("click", () => {
     const id = runProject;
@@ -278,7 +299,7 @@ export function setupAutoPanel(options: {
       visible = show && !!next;
       if (visible && (!wasVisible || noticeProject !== next?.id)) {
         noticeProject = next?.id;
-        void checkUpdate(false);
+        void checkConnection();
       }
       paint();
     },

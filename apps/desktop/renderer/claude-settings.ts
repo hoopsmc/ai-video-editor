@@ -1,7 +1,4 @@
-import {
-  claudeIssues,
-  type ClaudeView,
-} from "../../../packages/domain/src/claude-view.ts";
+import type { ClaudeView } from "../../../packages/domain/src/claude-view.ts";
 import type { Reply } from "../src/bridge.ts";
 
 const effortLabels: Record<string, string> = {
@@ -30,23 +27,49 @@ export function claudeAccountText(view: ClaudeView): string {
   }
   return {
     checking: "Checking Claude…",
-    unavailable: "Claude Code is needed to use Claude",
-    signed_out: "Sign in to use Claude",
-    signing_in: "Finish signing in in your browser…",
+    unavailable: view.message ?? "Claude Code is needed to use Claude",
+    updating: "Updating Claude Code…",
+    installing: "Installing Claude Code…",
+    signed_out: "Log in to use Claude",
+    signing_in: "Finish logging in in your browser…",
     signed_in: "Claude · Signed in",
     error: "Claude is unavailable",
   }[view.status];
 }
 
+export interface ClaudeConnectionNotice {
+  line: string;
+  busy: boolean;
+  action: "setup" | "login" | null;
+  button: string | null;
+}
+
 /**
- * One plain line when the installed Claude Code is older than the story edit
- * needs (restricted mode, ADR 0021); null otherwise. Shown before the step
- * that needs it, so the raw CLI error never reaches the middle of a flow.
+ * What stands between the person and Claude: one plain line and at most one
+ * button. Null when logged in, or when the state is not about connecting.
  */
-export function claudeUpdateNotice(view: ClaudeView): string | null {
-  if (view.status !== "unavailable" || view.message !== claudeIssues.outdated)
-    return null;
-  return `Update Claude Code to use the story edit${view.version ? ` (you have ${view.version})` : ""}.`;
+export function claudeConnectionNotice(
+  view: ClaudeView,
+): ClaudeConnectionNotice | null {
+  const notice = (
+    action: ClaudeConnectionNotice["action"] = null,
+    button: string | null = null,
+  ) => ({
+    line: claudeAccountText(view),
+    busy: ["updating", "installing", "signing_in"].includes(view.status),
+    action,
+    button,
+  });
+  if (["updating", "installing", "signing_in"].includes(view.status))
+    return notice();
+  if (view.status === "signed_out")
+    return notice("login", "Log in with Claude");
+  if (view.status === "unavailable")
+    return notice(
+      "setup",
+      view.version ? "Update Claude Code" : "Install Claude Code",
+    );
+  return null;
 }
 
 export interface ClaudeSettingsSection {
@@ -66,7 +89,7 @@ export function setupClaudeSettings(
   let current: ClaudeView | undefined;
   let localError: string | null = null;
   const active = () => dialog.open && !panel.hidden;
-  const failure = "This Claude action could not finish. Choose Check again.";
+  const failure = "This Claude action could not finish. Choose Try again.";
   function stop(): void {
     epoch++;
     if (timer) clearTimeout(timer);
@@ -105,18 +128,20 @@ export function setupClaudeSettings(
     show("claude-sign-in", view.status === "signed_out");
     show("claude-cancel-sign-in", view.status === "signing_in");
     show("claude-sign-out", view.status === "signed_in");
-    show("claude-install", view.status === "unavailable");
-    element("claude-install").textContent =
-      claudeUpdateNotice(view) === null
-        ? "Get Claude Code"
-        : "Update Claude Code";
+    const notice = claudeConnectionNotice(view);
+    show("claude-install", notice?.action === "setup");
+    if (notice?.action === "setup")
+      element("claude-install").textContent = notice.button;
     show(
-      "claude-check",
-      ["unavailable", "error"].includes(view.status) || message !== null,
+      "claude-progress",
+      view.status === "updating" || view.status === "installing",
     );
+    // An unusable install says why in the account line itself.
+    const problem = view.status === "unavailable" ? null : message;
+    show("claude-check", view.status === "error" || problem !== null);
     show("claude-disclosure", view.status !== "signed_in");
-    show("claude-error", message !== null);
-    setText("claude-error", message ?? "");
+    show("claude-error", problem !== null);
+    setText("claude-error", problem ?? "");
     show(
       "claude-model-settings",
       view.status === "signed_in" && view.models.length > 0,
@@ -178,8 +203,9 @@ export function setupClaudeSettings(
   }
   function schedule(): void {
     if (!active()) return;
-    const busy =
-      current?.status === "checking" || current?.status === "signing_in";
+    const busy = ["checking", "updating", "installing", "signing_in"].includes(
+      current?.status ?? "",
+    );
     timer = setTimeout(
       () => {
         void refresh();
@@ -238,17 +264,11 @@ export function setupClaudeSettings(
     ["claude-cancel-sign-in", () => window.desktop.cancelClaudeSignIn()],
     ["claude-sign-out", () => window.desktop.signOutClaude()],
     ["claude-check", () => window.desktop.checkClaude()],
+    ["claude-install", () => window.desktop.setupClaude()],
   ] as const)
     element(id).addEventListener("click", () => {
       void action(work);
     });
-  element("claude-install").addEventListener("click", () => {
-    void action(async () => {
-      const reply = await window.desktop.openClaudeInstallGuide();
-      if (!reply.ok) return reply;
-      return window.desktop.getClaude();
-    });
-  });
   element<HTMLSelectElement>("claude-model").addEventListener(
     "change",
     (event) => {

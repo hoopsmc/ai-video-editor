@@ -1,6 +1,6 @@
 import {
   claudeAccountText,
-  claudeUpdateNotice,
+  claudeConnectionNotice,
 } from "../../apps/desktop/renderer/claude-settings.ts";
 import assert from "node:assert/strict";
 import {
@@ -26,6 +26,8 @@ import {
 import {
   billingForMethod,
   claudeEnvironment,
+  claudeInstallerCommand,
+  claudeSetupEnvironment,
   claudeExecutableCandidates,
   compareVersions,
   parseAuthStatus,
@@ -526,7 +528,7 @@ async function waitFor<T>(
 
 async function harness(
   root: string,
-  missing: boolean | "outdated" = false,
+  missing = false,
   history?: ConstructorParameters<typeof DesktopClaude>[1]["history"],
 ) {
   return new DesktopClaude(root, {
@@ -537,7 +539,6 @@ async function harness(
       ANTHROPIC_API_KEY: "sk-ant-should-not-pass",
       CLAUDE_CODE_OAUTH_TOKEN: "should-not-pass",
     },
-    openExternal: async () => undefined,
     mcpRuntime: () => ({
       command: process.execPath,
       script: resolve("missing-mcp.cjs"),
@@ -545,10 +546,6 @@ async function harness(
       token: "f".repeat(64),
     }),
     resolveRuntime: async () => {
-      if (missing === "outdated")
-        throw new (
-          await import("../../packages/claude-bridge/src/cli.ts")
-        ).ClaudeCliError("outdated", "2.1.288");
       if (missing)
         throw new (
           await import("../../packages/claude-bridge/src/cli.ts")
@@ -576,21 +573,82 @@ test("desktop Claude reports a missing installation without a fake connection", 
   }
 });
 
-test("an outdated Claude Code reports its version and a plain update line, never the raw error", async () => {
+test("an older Claude Code updates itself, then one button installs what is still missing", async () => {
   const root = await mkdtemp(join(tmpdir(), "claude-outdated-"));
   try {
-    const claude = await harness(root, "outdated");
-    const view = await claude.check();
+    const { ClaudeCliError } =
+      await import("../../packages/claude-bridge/src/cli.ts");
+    // What the search finds: an old install, nothing, or a current one.
+    let installed: "old" | "none" | "current" = "old";
+    let updateWorks = true;
+    let installerWorks = true;
+    const commands: string[] = [];
+    const desktop = (platform: NodeJS.Platform = "win32") =>
+      new DesktopClaude(root, {
+        platform,
+        env: { SystemRoot: "C:\\Windows", ANTHROPIC_API_KEY: "no" },
+        mcpRuntime: () => {
+          throw new Error("no turn");
+        },
+        resolveRuntime: async () => {
+          if (installed === "old")
+            throw new ClaudeCliError("outdated", "2.1.288", "old-claude");
+          if (installed === "none") throw new ClaudeCliError("missing");
+          return fakeRuntime;
+        },
+        runSetup: async (command) => {
+          const update = command.args[0] === "update";
+          commands.push(update ? "update" : "install");
+          if (update ? updateWorks : installerWorks) installed = "current";
+        },
+      });
+
+    // Updated unasked: the person only sees the login button.
+    let view = await desktop().settled();
     assertClaudeView(view);
+    assert.equal(view.status, "signed_out");
+    assert.deepEqual(commands, ["update"]);
+    assert.equal(claudeConnectionNotice(view)?.button, "Log in with Claude");
+
+    // The update fails: one plain line, one button, no unasked second try.
+    installed = "old";
+    updateWorks = false;
+    commands.length = 0;
+    let claude = desktop();
+    view = await claude.check();
+    view = await claude.check();
     assert.equal(view.status, "unavailable");
-    assert.equal(view.version, "2.1.288");
     assert.equal(view.message, claudeIssues.outdated);
-    assert.doesNotMatch(view.message ?? "", /too old|2\.1\./u);
-    assert.equal(
-      claudeUpdateNotice(view),
-      "Update Claude Code to use the story edit (you have 2.1.288).",
-    );
-    assert.equal(claudeUpdateNotice({ ...view, status: "signed_in" }), null);
+    assert.equal(claudeConnectionNotice(view)?.button, "Update Claude Code");
+    assert.deepEqual(commands, ["update"]);
+    // The click tries again and falls back to the official installer.
+    view = await claude.setup();
+    assert.equal(view.status, "updating");
+    assert.equal(claudeConnectionNotice(view)?.busy, true);
+    view = await claude.settled();
+    assert.equal(view.status, "signed_out");
+    assert.deepEqual(commands, ["update", "update", "install"]);
+
+    // Missing: nothing runs before the click; a failed install says so.
+    installed = "none";
+    installerWorks = false;
+    commands.length = 0;
+    claude = desktop();
+    view = await claude.check();
+    assert.equal(view.message, claudeIssues.missing);
+    assert.equal(claudeConnectionNotice(view)?.button, "Install Claude Code");
+    assert.deepEqual(commands, []);
+    view = await claude.setup();
+    assert.equal(view.status, "installing");
+    assertClaudeView(view);
+    view = await claude.settled();
+    assert.equal(view.message, claudeIssues.installFailed);
+    installerWorks = true;
+    await claude.setup();
+    view = await claude.settled();
+    assert.equal(view.status, "signed_out");
+    assert.equal(view.message, null);
+    assert.deepEqual(commands, ["install", "install"]);
   } finally {
     await rm(root, {
       recursive: true,
@@ -599,6 +657,27 @@ test("an outdated Claude Code reports its version and a plain update line, never
       retryDelay: 100,
     });
   }
+});
+
+test("setup runs the official installer without the app profile or Claude keys", () => {
+  const windows = claudeInstallerCommand("win32", {
+    SystemRoot: "C:\\Windows",
+  });
+  assert.match(windows.executable, /powershell\.exe$/u);
+  assert.equal(windows.args.at(-1), "irm https://claude.ai/install.ps1 | iex");
+  assert.equal(
+    claudeInstallerCommand("linux", {}).args.at(-1),
+    "curl -fsSL https://claude.ai/install.sh | bash",
+  );
+  assert.deepEqual(
+    claudeSetupEnvironment({
+      PATH: "p",
+      ANTHROPIC_API_KEY: "k",
+      CLAUDE_CONFIG_DIR: "d",
+      CLAUDE_CODE_OAUTH_TOKEN: "t",
+    }),
+    { PATH: "p" },
+  );
 });
 
 test("desktop Claude signs in through the CLI flow and runs guarded turns", async () => {

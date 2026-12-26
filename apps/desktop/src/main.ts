@@ -3234,7 +3234,6 @@ async function start(): Promise<void> {
           path.join(userData, "claude", "skills-plugin"),
         )
       )?.directory ?? null,
-    openExternal: (url) => shell.openExternal(url),
     mcpRuntime: () => claudeMcpRuntime,
     history: {
       newest: async (projectId) =>
@@ -3403,10 +3402,9 @@ async function start(): Promise<void> {
   register(channels.claudeSelectRoughCut, async (request) =>
     claudeView(() => claude!.selectRoughCut(request as never)),
   );
-  register(channels.claudeInstallGuide, async (request) => {
+  register(channels.claudeSetup, async (request) => {
     assertEmptyRequest(request);
-    await claude!.openInstallGuide();
-    return null;
+    return claudeView(() => claude!.setup());
   });
   register(channels.projectList, async (request) => {
     assertEmptyRequest(request);
@@ -3825,7 +3823,7 @@ async function start(): Promise<void> {
     await activeCodexProject(request.project_id);
     const state = await claude!.settled();
     if (state.status === "signed_out" || state.status === "signing_in")
-      throw new UserFacingError("Sign in to Claude in Settings to continue.");
+      throw new UserFacingError("Log in with Claude in Settings to continue.");
     if (state.status !== "signed_in")
       throw new UserFacingError("Set up Claude in Settings to continue.");
     if (!state.selection)

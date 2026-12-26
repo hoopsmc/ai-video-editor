@@ -2631,7 +2631,7 @@ button.large {
 #auto-all-error {
   max-width: 560px;
 }
-/* An old Claude Code: one line and one action before the step that needs it. */
+/* Claude not connected yet: one line and one action before the step. */
 .auto-all-update {
   display: flex;
   flex-wrap: wrap;

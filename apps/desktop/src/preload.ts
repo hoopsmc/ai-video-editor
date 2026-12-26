@@ -359,10 +359,7 @@ const bridge: DesktopBridge = {
     assertClaudeSelection(value);
     return invoke(channels.claudeSelectRoughCut, value, assertClaudeView);
   },
-  openClaudeInstallGuide: () =>
-    invoke(channels.claudeInstallGuide, undefined, (value) => {
-      if (value !== null) throw new Error("Invalid install guide response");
-    }),
+  setupClaude: () => invoke(channels.claudeSetup, undefined, assertClaudeView),
   getClaudeThread: (request) => {
     assertClaudeThreadProjectRequest(request);
     return invoke(channels.claudeThreadGet, request, assertClaudeThreadView);

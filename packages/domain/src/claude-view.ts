@@ -22,6 +22,8 @@ export interface ClaudeView {
   status:
     | "checking"
     | "unavailable"
+    | "updating"
+    | "installing"
     | "signed_out"
     | "signing_in"
     | "signed_in"
@@ -93,17 +95,15 @@ export const claudeEfforts: readonly ClaudeEffort[] = Object.freeze([
 
 /** Fixed user-facing connection issues; raw CLI output never reaches the renderer. */
 export const claudeIssues = Object.freeze({
-  missing:
-    "Claude Code is not installed. Install it from claude.com/claude-code, then choose Check again.",
+  missing: "Claude Code is not installed on this computer yet.",
   outdated:
-    "Update Claude Code to use the story edit. Choose Update Claude Code, then Check again.",
-  runtime:
-    "Claude Code could not be started. Check the installation, then choose Check again.",
-  status: "Claude sign-in status could not be read. Choose Check again.",
-  signInFailed:
-    "Sign-in did not finish. Choose Sign in with Claude to try again.",
-  catalog:
-    "Claude models could not be loaded. Choose Check again to refresh them.",
+    "Claude Code could not be updated. Check your internet connection, then choose Update Claude Code.",
+  installFailed:
+    "Claude Code could not be installed. Check your internet connection, then choose Install Claude Code.",
+  runtime: "Claude Code could not be started. Restart the app and try again.",
+  status: "Claude login status could not be read. Choose Try again.",
+  signInFailed: "Login did not finish. Choose Log in with Claude to try again.",
+  catalog: "Claude models could not be loaded. Choose Try again.",
   selection: "Choose a model offered by your Claude account.",
   storage:
     "Claude settings could not be saved. Check local storage and try again.",
@@ -111,7 +111,7 @@ export const claudeIssues = Object.freeze({
 
 /** Fixed conversation issues shown in the AI drawer. */
 export const claudeThreadIssues = Object.freeze({
-  signIn: "Sign in to Claude in Settings to continue.",
+  signIn: "Log in with Claude in Settings to continue.",
   model: "Choose a Claude model in Settings to continue.",
   limit: "Your Claude usage limit was reached. Try again after it resets.",
   account:
@@ -201,6 +201,8 @@ export function assertClaudeView(value: unknown): asserts value is ClaudeView {
     ![
       "checking",
       "unavailable",
+      "updating",
+      "installing",
       "signed_out",
       "signing_in",
       "signed_in",
@@ -251,7 +253,9 @@ export function assertClaudeView(value: unknown): asserts value is ClaudeView {
     (view.status === "signed_in") !== (view.account !== null) ||
     (view.models.length !== 0 && view.status !== "signed_in") ||
     (view.version === null &&
-      !["checking", "unavailable", "error"].includes(view.status as string))
+      !["checking", "unavailable", "installing", "error"].includes(
+        view.status as string,
+      ))
   )
     invalid();
 }

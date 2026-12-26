@@ -517,12 +517,14 @@
                       in one go.
                     </p>
                     <div id="auto-all-update" class="auto-all-update" hidden>
-                      <p id="auto-all-update-text"></p>
-                      <button id="auto-all-update-open" type="button">
-                        Update Claude Code
-                      </button>
-                      <button id="auto-all-update-check" type="button">
-                        Check again
+                      <p id="auto-all-update-text" role="status"></p>
+                      <progress
+                        id="auto-all-update-progress"
+                        aria-label="Claude setup progress"
+                        hidden
+                      ></progress>
+                      <button id="auto-all-update-action" type="button" hidden>
+                        Log in with Claude
                       </button>
                     </div>
                     <progress
@@ -1644,24 +1646,29 @@
         </div>
         <section id="claude-settings" aria-label="Claude account" hidden>
           <p id="claude-account" role="status"></p>
+          <progress
+            id="claude-progress"
+            aria-label="Claude setup progress"
+            hidden
+          ></progress>
           <p id="claude-disclosure">
-            Claude runs through Claude Code on this device. You sign in with
+            Claude runs through Claude Code on this device. You log in with
             Anthropic in your browser; this app never sees your password. Claude
             sees your project details, the transcript and a few preview frames.
             Your video and audio stay on this device.
           </p>
           <div class="codex-actions">
             <button type="button" id="claude-sign-in" hidden>
-              Sign in with Claude
+              Log in with Claude
             </button>
             <button type="button" id="claude-cancel-sign-in" hidden>
-              Cancel sign-in
+              Cancel login
             </button>
-            <button type="button" id="claude-sign-out" hidden>Sign out</button>
+            <button type="button" id="claude-sign-out" hidden>Log out</button>
             <button type="button" id="claude-install" class="primary" hidden>
-              Get Claude Code
+              Install Claude Code
             </button>
-            <button type="button" id="claude-check" hidden>Check again</button>
+            <button type="button" id="claude-check" hidden>Try again</button>
           </div>
           <p id="claude-error" role="alert" hidden></p>
           <div id="claude-model-settings" hidden>

@@ -35,7 +35,10 @@ import {
   claudeArguments,
   claudeEnvironment,
   ClaudeCliError,
+  claudeInstallerCommand,
   ClaudeLoginProcess,
+  claudeSetupEnvironment,
+  type ClaudeSetupCommand,
   parseAuthStatus,
   readCatalog,
   resolveClaudeRuntime,
@@ -219,7 +222,8 @@ export interface DesktopClaudeOptions {
   assetPolicy?: () => Promise<"any" | "copyright_free">;
   platform: NodeJS.Platform;
   env: NodeJS.ProcessEnv;
-  openExternal: (url: string) => Promise<void>;
+  /** Runs `claude update` or Anthropic's installer; replaced in tests. */
+  runSetup?: (command: ClaudeSetupCommand) => Promise<void>;
   mcpRuntime: () => CodexMcpRuntime;
   /** Draft history for Undo all; without it a full edit cannot be undone. */
   history?: ClaudeDraftHistory;
@@ -310,6 +314,10 @@ export class DesktopClaude {
   private catalog: ClaudeCatalog | null = null;
   private refreshing: Promise<void> | null = null;
   private checked = false;
+  private checkedAt = 0;
+  /** An older Claude Code is updated once unasked; later only on a click. */
+  private updateTried = false;
+  private installFailed = false;
   private login: ClaudeLoginProcess | null = null;
   private loginCancelled = false;
   private loginWatch: Promise<void> | null = null;
@@ -346,7 +354,10 @@ export class DesktopClaude {
   }
 
   async get(): Promise<ClaudeView> {
-    if (!this.checked) {
+    // Without a usable Claude Code, look again: it may have arrived meanwhile.
+    const stale =
+      this.view.status === "unavailable" && Date.now() - this.checkedAt > 5_000;
+    if (!this.checked || stale) {
       this.checked = true;
       void this.refresh();
     }
@@ -386,7 +397,59 @@ export class DesktopClaude {
     return this.snapshot();
   }
 
-  private async performRefresh(): Promise<void> {
+  /**
+   * The one click when Claude Code cannot be used: update the older install,
+   * or run Anthropic's installer. Returns at once; `get` shows the progress.
+   */
+  async setup(): Promise<ClaudeView> {
+    if (!this.login && !this.refreshing && this.view.status === "unavailable") {
+      this.set({
+        status: this.view.version ? "updating" : "installing",
+        message: null,
+      });
+      this.refreshing = this.performRefresh(true).finally(() => {
+        this.refreshing = null;
+      });
+    }
+    return this.snapshot();
+  }
+
+  private async findRuntime(): Promise<ClaudeRuntime | ClaudeCliError> {
+    try {
+      return await (this.options.resolveRuntime
+        ? this.options.resolveRuntime({
+            cwd: this.workspace,
+            childEnv: this.env(),
+          })
+        : resolveClaudeRuntime({
+            platform: this.options.platform,
+            env: this.options.env,
+            cwd: this.workspace,
+            childEnv: this.env(),
+          }));
+    } catch (error) {
+      return error instanceof ClaudeCliError
+        ? error
+        : new ClaudeCliError("missing");
+    }
+  }
+
+  /** Runs one setup command; whether it worked is read from the next search. */
+  private async runSetup(command: ClaudeSetupCommand): Promise<void> {
+    try {
+      if (this.options.runSetup) await this.options.runSetup(command);
+      else
+        await runProcess(command.executable, command.args, {
+          cwd: this.workspace,
+          env: claudeSetupEnvironment(this.options.env),
+          timeoutMs: 10 * 60_000,
+        });
+    } catch {
+      /* The search that follows reports what is still wrong. */
+    }
+  }
+
+  private async performRefresh(clicked = false): Promise<void> {
     try {
       await privateDirectory(this.root);
       await privateDirectory(this.configDirectory);
@@ -402,40 +465,56 @@ export class DesktopClaude {
       });
       return;
     }
-    try {
-      this.runtime = this.options.resolveRuntime
-        ? await this.options.resolveRuntime({
-            cwd: this.workspace,
-            childEnv: this.env(),
-          })
-        : await resolveClaudeRuntime({
-            platform: this.options.platform,
-            env: this.options.env,
-            cwd: this.workspace,
-            childEnv: this.env(),
-          });
-    } catch (error) {
-      this.runtime = null;
-      this.catalog = null;
+    let found = await this.findRuntime();
+    if (
+      found instanceof ClaudeCliError &&
+      found.executable &&
+      (clicked || !this.updateTried)
+    ) {
+      this.updateTried = true;
       this.set({
-        status: "unavailable",
-        // An outdated install reports its version so the app can say what
-        // to update from; a missing one has none.
-        version:
-          error instanceof ClaudeCliError && error.code === "outdated"
-            ? error.installedVersion
-            : null,
+        status: "updating",
+        version: found.installedVersion,
         account: null,
         models: [],
         selection: null,
         roughCutSelection: null,
-        message:
-          error instanceof ClaudeCliError && error.code === "outdated"
-            ? claudeIssues.outdated
+        message: null,
+      });
+      await this.runSetup({ executable: found.executable, args: ["update"] });
+      found = await this.findRuntime();
+    }
+    if (found instanceof ClaudeCliError && clicked) {
+      this.set({ status: "installing", message: null });
+      await this.runSetup(
+        claudeInstallerCommand(this.options.platform, this.options.env),
+      );
+      found = await this.findRuntime();
+      this.installFailed = found instanceof ClaudeCliError;
+    }
+    this.checkedAt = Date.now();
+    if (found instanceof ClaudeCliError) {
+      const outdated = found.code === "outdated";
+      this.runtime = null;
+      this.catalog = null;
+      this.set({
+        status: "unavailable",
+        // An older install keeps its version: the button then says Update.
+        version: outdated ? found.installedVersion : null,
+        account: null,
+        models: [],
+        selection: null,
+        roughCutSelection: null,
+        message: outdated
+          ? claudeIssues.outdated
+          : this.installFailed
+            ? claudeIssues.installFailed
             : claudeIssues.missing,
       });
       return;
     }
+    this.installFailed = false;
+    this.runtime = found;
     const version = this.runtime.version;
     let status: ReturnType<typeof parseAuthStatus>;
     try {
@@ -675,10 +754,6 @@ export class DesktopClaude {
     }
     await this.refresh();
     return this.snapshot();
-  }
-
-  async openInstallGuide(): Promise<void> {
-    await this.options.openExternal("https://code.claude.com/docs/en/setup");
   }
 
   // Conversations -----------------------------------------------------------

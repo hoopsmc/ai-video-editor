@@ -342,7 +342,7 @@ test("when the chosen connection cannot run, the tightening stands and the resul
   assert.equal(view.status, "failed");
   assert.equal(view.message, magicWandIssues.claudeOutdated);
   assert.doesNotMatch(view.message ?? "", /too old|2\.1\.302/u);
-  assert.match(view.message ?? "", /Update Claude Code/u);
+  assert.match(view.message ?? "", /could not be updated/u);
 });
 
 test("a sign-in problem found after the tightening keeps the tightening and names the provider", async () => {

@@ -1289,7 +1289,7 @@ class DesktopIpcContractTests(unittest.TestCase):
         # A skipped story edit explains how to fix it, in one of the fixed messages.
         skipped = deepcopy(example)
         skipped['response']['value']['message'] = (
-            'The story edit was skipped. Update Claude Code (Settings, Claude, Update Claude Code), choose Check again, then run the rough cut again.')
+            'The story edit was skipped. Claude Code could not be updated: open Settings, Claude, then run the rough cut again.')
         self.valid(skipped)
 
     def test_export_channels_expose_file_names_only(self):
@@ -1440,7 +1440,9 @@ class DesktopIpcContractTests(unittest.TestCase):
         missing = deepcopy(signed_in)
         del missing['roughCutSelection']
         self.invalid({'channel': 'claude:get', 'response': {'ok': True, 'value': missing}})
-        self.valid({'channel': 'claude:install-guide', 'response': {'ok': True, 'value': None}})
+        self.valid({'channel': 'claude:setup', 'response': {'ok': True, 'value': signed_in}})
+        updating = dict(signed_in, status='updating', account=None, models=[], selection=None, roughCutSelection=None)
+        self.valid({'channel': 'claude:get', 'response': {'ok': True, 'value': updating}})
         for key, value in [('email', 'person@example.com'), ('executable', '/usr/bin/claude')]:
             leaked = deepcopy(signed_in)
             leaked[key] = value

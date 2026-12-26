@@ -94,7 +94,7 @@ export const shortIssues = Object.freeze({
   pickNone: "Claude did not choose any clips. Try again.",
   pickFailed: "Claude could not choose clips. Try again.",
   pickBusy: "Claude is busy with another task. Try again when it is done.",
-  pickSignIn: "Sign in to Claude in Settings to let it choose clips.",
+  pickSignIn: "Log in with Claude in Settings to let it choose clips.",
   noClips: "There are no clips to export.",
   libraryUnknown: "That clip is no longer in the list.",
 } as const);

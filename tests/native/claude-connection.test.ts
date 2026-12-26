@@ -337,7 +337,7 @@ try {
     .click();
   if (state.status !== "signed_in") {
     await expect(page.locator("#codex-thread-error")).toHaveText(
-      "Sign in to Claude in Settings to continue.",
+      "Log in with Claude in Settings to continue.",
       { timeout: 30_000 },
     );
     await expect(page.locator("#codex-thread-messages p")).toHaveCount(0);

@@ -64,13 +64,13 @@ export const magicWandIssues = Object.freeze({
   limit:
     "Your AI provider's usage limit was reached. Cuts made so far are kept; run the rough cut again after it resets.",
   claudeSignIn:
-    "The story edit was skipped. Sign in with your Claude account in Settings, then run the rough cut again.",
+    "The story edit was skipped. Log in with Claude in Settings, then run the rough cut again.",
   claudeOutdated:
-    "The story edit was skipped. Update Claude Code (Settings, Claude, Update Claude Code), choose Check again, then run the rough cut again.",
+    "The story edit was skipped. Claude Code could not be updated: open Settings, Claude, then run the rough cut again.",
   claudeMissing:
-    "The story edit was skipped. Claude Code is not installed: install it from claude.com/claude-code, then run the rough cut again.",
+    "The story edit was skipped. Claude is not set up yet: open Settings, Claude, then run the rough cut again.",
   claudeSetup:
-    "The story edit was skipped. Claude is not ready: open Settings, choose Check again under Claude, then run the rough cut again.",
+    "The story edit was skipped. Claude is not ready: open Settings, Claude, then run the rough cut again.",
   codexSignIn:
     "The story edit was skipped. Sign in to Codex in Settings, then run the rough cut again.",
   codexSetup:
