@@ -1,20 +1,21 @@
-# Agent instructions
+# Urushi
 
-## Mandatory reading
+A standalone Electron video editor for creators who record, edit and export media with manual tools or an AI assistant.
+Both edit the same draft timeline. Revision commits preserve the original media.
 
-Before implementation, read:
-
-- `docs/development/AUTHORITATIVE_ORDER.md`
-- `docs/development/GOAL_PROMPT.md`
-- `docs/development/PLANNING_PACKAGE.md`
-- `docs/development/WORKFLOW.md`
-- `docs/development/TASKS.md`
-- accepted files in `docs/adr/`
-- the active prompt in `docs/workflow/active-phase.md`
-- relevant files in `.agents/skills/`
-- schemas touched by the phase
-
+## Start here
+Read `docs/workflow/active-phase.md` for P2 status and `docs/development/TASKS.md` for dependencies.
+For takeover use `docs/development/HANDOFF_PROMPT.md`. Resolve conflicts with `docs/development/AUTHORITATIVE_ORDER.md`.
+Consult the relevant accepted decisions in `docs/adr/`, phase prompt, schemas and skills in `.agents/skills/`.
+Claude discovers skills via `.claude/skills/` and optional roles via `.claude/agents/`. Codex roles are in `.codex/agents/`.
+Use the development goal, planning package and workflow in `docs/development/` for scope or phase changes.
 State directly when a required source could not be read. Do not imply completion without evidence.
+
+## Run, test and release
+- Use Node 24.15.0 and Python 3.11. Run `npm ci --ignore-scripts` and `python -m pip install -r requirements-validation.txt`.
+- Run `npm run check` and `npm run check:publication`. Follow `tests/desktop/README.md` for guest provisioning and launch.
+- In the isolated guest run `npm run desktop:build` and exercise the packaged app. Keep footage and evidence private.
+- After review, a v-prefixed version tag triggers `.github/workflows/release.yml`. Verify published assets and commit.
 
 ## Execution rule
 
@@ -64,8 +65,8 @@ Remove persistent Ready, All systems operational, project-status footers, hero t
 
 Use current reference images before previous images. Their layout inspiration does not authorize reproducing their incorrect codec labels, contradictory timings, excessive panels, or sample conversation claims. All shipped buttons operate on real state.
 
-Create or verify the public repository during P0 and publish reviewed working slices throughout development. Do not claim remote publication without a verified remote commit. Keep private media, credentials, and private test evidence out of Git.
+Publish reviewed working slices to the existing public repository throughout development. Do not claim remote publication without a verified remote commit. Keep private media, credentials, and private test evidence out of Git.
 
 Use `lossless-media`, `reference-fidelity`, and `open-source-development` skills for these surfaces. The main agent owns integration and reviews all subagent changes. Delegate bounded tasks with explicit files, constraints, expected output, and checks. Do not invent a runtime-specific subagent API.
 
-Do not spawn GPT-6 Astra implementation subagents or choose Astra for native Codex child tests. The Codex subscription path defaults to a runtime-discovered Luna model with high reasoning; if unavailable, show an actionable selection state instead of silently choosing another model.
+Never use Astra agents. Do not spawn GPT-6 Astra implementation subagents or choose Astra for native Codex child tests. The Codex subscription path defaults to a runtime-discovered Luna model with high reasoning; if unavailable, show an actionable selection state instead of silently choosing another model.
