@@ -14,7 +14,8 @@ State directly when a required source could not be read. Do not imply completion
 ## Run, test and release
 - Use Node 24.15.0 and Python 3.11. Run `npm ci --ignore-scripts` and `python -m pip install -r requirements-validation.txt`.
 - Run `npm run check` and `npm run check:publication`. Follow `tests/desktop/README.md` for guest provisioning and launch.
-- In the isolated guest run `npm run desktop:build` and exercise the packaged app. Keep footage and evidence private.
+- Sync tracked and new non-ignored files to the isolated guest. Run `npm run desktop:build` there and exercise the packaged app on Xvfb. Keep footage and evidence private. Store masters and exports outside test results.
+- Recheck previously flagged content across the entire outgoing range. Hold unresolved findings for review. Verify the remote and exclude local notes, recordings and private evidence. Obtain explicit permission for history rewrites and the first product launch.
 - After review, a v-prefixed version tag triggers `.github/workflows/release.yml`. Verify published assets and commit.
 
 ## Execution rule
@@ -24,6 +25,10 @@ Find the first incomplete dependency-safe phase. Record its task IDs. Implement 
 Do not stop at planning. Do not replace the product with a browser app, static mockup, command-line demo, or fake AI transcript.
 
 ## Product rules
+
+- Preserve Urushi’s gold stroke and the existing executable, data and repository names. Check Import, Magic Edit, Refine, Clips, Export and Done in sequence.
+- Confirm pauses and fillers against audio. Vary zooms and transitions with the material. Keep linked screen and camera layouts lossless and undoable.
+- Use Rust for clips, audio, screen analysis and rendering. Supply `URUSHI_ENGINE_BINARY` in the guest when needed. Isolate speech in a stoppable process, replace interrupted transcripts and require a completion summary.
 
 - The app is a standalone Electron desktop app.
 - Browser use is for research only.
@@ -63,7 +68,7 @@ Default media operations must not add lossy encoding. Verify the lossless bounda
 
 Remove persistent Ready, All systems operational, project-status footers, hero titles, repeated headings, and decorative explanations. Useful control labels, capture indicators, save failures, and relevant progress remain.
 
-Use current reference images before previous images. Their layout inspiration does not authorize reproducing their incorrect codec labels, contradictory timings, excessive panels, or sample conversation claims. All shipped buttons operate on real state.
+Before UI changes, including branding, generate and inspect previews from current screens in `docs/design/ui-previews`. Compare the implemented native window to the selected preview. Use current reference images before previous images. Their layout inspiration does not authorize reproducing their incorrect codec labels, contradictory timings, excessive panels, or sample conversation claims. All shipped buttons operate on real state.
 
 Publish reviewed working slices to the existing public repository throughout development. Do not claim remote publication without a verified remote commit. Keep private media, credentials, and private test evidence out of Git.
 
