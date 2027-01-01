@@ -1,8 +1,8 @@
 # Active phase
 
-## Latest user requirement, 2026-10-04
+## Claude connection status, 2026-10-18
 
-ADR 0018 adds supported Claude account sign-in as the default AI connection and expands the open P2 scope (P2-11). Claude account sign-in through the user's unmodified Claude Code CLI is implemented as the default AI connection (see `docs/48_CLAUDE_CONNECTION.md`); signed-out native behavior is verified, while real signed-in account, edit, Undo, Stop and restart acceptance remains open. Prior Codex-specific designs below apply to the retained Codex route.
+ADR 0018 adds supported Claude account sign-in as the default AI connection and expands the open P2 scope (P2-11). Claude account sign-in through the user's unmodified Claude Code CLI is implemented as the default AI connection (see `docs/48_CLAUDE_CONNECTION.md`); signed-out native behavior is verified, and a real signed-in edit, Undo, Stop and restart passed on 2026-10-18 after external CLI sign-in. Completion through the app’s sign-in button still needs an in-guest browser. Prior Codex-specific designs below apply to the retained Codex route.
 
 - Phase ID: `P2`
 - Task IDs: `P2-01` through `P2-11`
