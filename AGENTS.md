@@ -20,6 +20,8 @@ State directly when a required source could not be read. Do not imply completion
 
 ## Execution rule
 
+Before you build a feature the way other editors have it, ask what the creator wants to end up with: the assistant may reach it without a panel or a manual step at all. A codec, platform or API limit counts after a try with the version named, not from memory.
+
 Find the first incomplete dependency-safe phase. Record its task IDs. Implement the smallest complete slice. Add or update tests before claiming it works. Launch and inspect the native app in the isolated test environment whenever UI or media behavior changes. Write `docs/workflow/results/PHASE_ID.json` after all acceptance checks pass.
 
 Do not stop at planning. Do not replace the product with a browser app, static mockup, command-line demo, or fake AI transcript.
